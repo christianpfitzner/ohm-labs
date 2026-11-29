@@ -18,13 +18,16 @@ that no section produces any more are removed; other files in the wiki folder ar
 Needs latexmk, pdflatex and pdftoppm.
 """
 import argparse
+import base64
 import glob
+import json
 import os
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import zlib
 
 ICONS = {"faClock": "⏱", "faUsers": "👥", "faBook": "📖", "faFolderOpen": "📂", "faPen": "✏️",
          "faLightbulb": "💡", "faTerminal": "▶", "faEye": "👁", "faCheckCircle": "✅",
@@ -177,6 +180,8 @@ class Wiki:
     def __init__(self, tex, aux, repo, pdf_url, docs):
         self.docs = docs
         self.repo = repo
+        self.blocks = {}                        # block -> (student/<file>, line), see code_lines
+        self.blob = ""
         self.pdf_url = pdf_url
         text = open(tex, encoding="utf-8").read()
         self.listings = []
@@ -252,6 +257,7 @@ class Wiki:
         """LaTeX math with the macros of the preamble expanded."""
         s = re.sub(r"\\label\{([^}]*)\}", "", s)
         s = re.sub(r"\\(thema|datei)\{", r"\\texttt{", s)
+        s = re.sub(r"\\operatorname\*?\{([^}]*)\}", r"\\mathrm{\1}", s)     # GitHub: "macros not allowed"
         for _ in range(4):
             changed = False
             for name, (n, default, body) in self.macros.items():
@@ -546,6 +552,7 @@ class Wiki:
             else:
                 hint = values[0]
                 head = "✏️ **STUDENT %s**" % hint
+            head += self.where_in_code(hint)
             head += " &nbsp; 💡 `python3 hint.py %s`" % hint if hint else ""
             return self.box(head, self.convert(body), raw=True)
         titles = {"script": "📖 Lecture script, %s", "theory": "🎓 %s",
@@ -555,6 +562,13 @@ class Wiki:
         if "%s" in title:
             title = title % self.inline(values[0])
         return self.box(title, self.convert(body))
+
+    def where_in_code(self, block):
+        """' 📄 [student/x.py, line n](link)' for a block of the code, or '' if it is not found."""
+        if block not in self.blocks:
+            return ""
+        path, line = self.blocks[block]
+        return " &nbsp; 📄 [`%s`, line %d](%s/%s#L%d)" % (path, line, self.blob, path, line)
 
     def box(self, title, blocks, raw=False):
         parts = []
@@ -757,7 +771,19 @@ class Wiki:
                         order.append(self.page)
                 md += [b for b in self.convert(chunk) if isinstance(b, str)]
                 out[self.page] += md
-        return [(page, "\n\n".join(out[page]) + "\n") for page in order], self.sidebar
+        pages = [(page, "\n\n".join(out[page]) + "\n") for page in order]
+        return [(page, self.link_mentions(text)) for page, text in pages], self.sidebar
+
+    def link_mentions(self, text):
+        """'TODO E1a', 'and E1b', 'to E2c' in plain text: linked to their line, when the ids have letters."""
+        ids = [b for b in self.blocks if re.fullmatch(r"[A-Z]\d[a-z]", b)]
+        if not ids:
+            return text
+
+        def link(m):
+            path, line = self.blocks[m.group(2)]
+            return "%s[%s](%s/%s#L%d)" % (m.group(1), m.group(2), self.blob, path, line)
+        return re.sub(r"((?:TODO |and |to |, ))(%s)\b" % "|".join(ids), link, text)
 
 
 def anchor(text):
@@ -811,6 +837,38 @@ def typeset(docs, name):
     return aux, work
 
 
+def code_lines(lab):
+    """{block: (student/<file>, line)}: where each block of the template is.
+
+    STUDENT blocks: the line of their raise NotImplementedError("STUDENT 1.3"). Labs with TODOs (odometry): the
+    hints.dat of the package names the file and the placeholder lines of each TODO."""
+    found = {}
+    for path in sorted(glob.glob(os.path.join(lab, "student", "*.py"))):
+        with open(path, encoding="utf-8") as handle:
+            lines = handle.read().split("\n")
+        for number, line in enumerate(lines, 1):
+            m = re.search(r'raise NotImplementedError\("STUDENT ([\dZ]+\.\d+)"\)', line)
+            if m:
+                found.setdefault(m.group(1), ("student/" + os.path.basename(path), number))
+    for dat in glob.glob(os.path.join(lab, "*", "hints.dat")):
+        try:
+            with open(dat, encoding="ascii") as handle:
+                data = json.loads(zlib.decompress(base64.b64decode("".join(handle.read().split()))).decode("utf-8"))
+        except (OSError, ValueError, zlib.error):
+            continue
+        for block, entry in data.get("blocks", {}).items():
+            if block in found or "file" not in entry or "template" not in entry:
+                continue
+            path = os.path.join(lab, "student", entry["file"])
+            first = entry["template"][0].split("\n")[0].strip()
+            with open(path, encoding="utf-8") as handle:
+                for number, line in enumerate(handle, 1):
+                    if first in line:
+                        found[block] = ("student/" + entry["file"], number)
+                        break
+    return found
+
+
 def remote(lab):
     url = subprocess.run(["git", "-C", lab, "remote", "get-url", "origin"], capture_output=True,
                          text=True).stdout.strip()
@@ -835,6 +893,8 @@ def main(argv=None):
     aux, work = typeset(docs, name)
     try:
         wiki = Wiki(texs[0], aux, repo, pdf, docs)
+        wiki.blocks = code_lines(a.lab)
+        wiki.blob = "https://github.com/%s/blob/%s" % (repo, branch)
         pages, sidebar = wiki.pages()
         os.makedirs(a.wiki, exist_ok=True)
         old = {os.path.basename(p) for p in glob.glob(os.path.join(a.wiki, "*.md"))} - {"_Sidebar.md", "_Footer.md"}
