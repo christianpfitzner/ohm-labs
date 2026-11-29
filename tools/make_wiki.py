@@ -460,6 +460,16 @@ class Wiki:
             m += " \\tag{%s}" % tag
         return "```math\n%s\n```" % m
 
+    @staticmethod
+    def list_math(block):
+        """A ```math block inside a list item. GitHub shows ```math there as code and drops $$...$$ with
+        \\begin{pmatrix}; $`\\displaystyle ...`$ works. \\tag is only allowed in display math: the number follows."""
+        body = block[len("```math\n"):-len("\n```")].strip()
+        tag = re.search(r"\s*\\tag\{([^}]*)\}\s*$", body)
+        if tag:
+            body = body[:tag.start()]
+        return "$`\\displaystyle %s`$" % body + ("&emsp;(%s)" % tag.group(1) if tag else "")
+
     def image(self, path, latex):
         name = os.path.splitext(os.path.basename(path))[0]
         if name not in [n for n, _ in self.figures]:
@@ -474,6 +484,7 @@ class Wiki:
             for k, item in enumerate(items, 1):
                 item = re.sub(r"^\[[^\]]*\]", "", item.strip())
                 sub = [b for b in self.convert(item) if isinstance(b, str)]
+                sub = [self.list_math(b) if b.startswith("```math\n") else b for b in sub]
                 mark = "%d. " % k if env == "enumerate" else "- "
                 pad = " " * len(mark)
                 text = ("\n\n" + pad).join(x.replace("\n", "\n" + pad) for x in sub)
