@@ -361,6 +361,10 @@ class Wiki:
                 _, (path,), i = args(s, j, 1)
                 flush()
                 blocks.append(self.image(path, "\\input{%s}" % path))
+            elif name == "includegraphics":
+                _, (path,), i = args(s, j, 1, optional=True)
+                flush()
+                blocks.append(self.picture(path))
             elif name == "resizebox":
                 _, (width, _h, inner), i = args(s, j, 3)
                 flush()
@@ -455,20 +459,26 @@ class Wiki:
         return "```%s\n%s\n```" % (lang, "\n".join(lines))
 
     def display(self, body, tag=None):
+        """A display equation. GitHub breaks every formula with \\tag into a column of single symbols:
+        the number goes at the end, after some space."""
         m = self.math(body)
-        if tag and "\\tag" not in m:
-            m += " \\tag{%s}" % tag
-        return "```math\n%s\n```" % m
+        found = re.search(r"\s*\\tag\{([^}]*)\}", m)
+        if found:
+            m, tag = m[:found.start()] + m[found.end():], found.group(1)
+        if tag:
+            m += " \\qquad\\qquad (%s)" % tag
+        return "```math\n%s\n```" % m.strip()
 
     @staticmethod
     def list_math(block):
         """A ```math block inside a list item. GitHub shows ```math there as code and drops $$...$$ with
-        \\begin{pmatrix}; $`\\displaystyle ...`$ works. \\tag is only allowed in display math: the number follows."""
-        body = block[len("```math\n"):-len("\n```")].strip()
-        tag = re.search(r"\s*\\tag\{([^}]*)\}\s*$", body)
-        if tag:
-            body = body[:tag.start()]
-        return "$`\\displaystyle %s`$" % body + ("&emsp;(%s)" % tag.group(1) if tag else "")
+        \\begin{pmatrix}; $`\\displaystyle ...`$ works."""
+        return "$`\\displaystyle %s`$" % block[len("```math\n"):-len("\n```")].strip()
+
+    def picture(self, path):
+        """A raster image of the handout (\\includegraphics): copied as it is."""
+        self.pictures.append(path)
+        return '<img src="images/%s" alt="%s">' % (os.path.basename(path), os.path.basename(path))
 
     def image(self, path, latex):
         name = os.path.splitext(os.path.basename(path))[0]
@@ -561,15 +571,20 @@ class Wiki:
             self.where[label] = (self.page, self.anchor)
         if env.startswith("align"):
             rows = [r for r in split_top(body, "\\\\") if r.strip()]
-            if numbered:
+            if numbered:                       # one aligned block, the number at the end of each row
                 out = []
                 for row in rows:
-                    tag = None
-                    lab = re.search(r"\\label\{([^}]*)\}", row)
-                    if "\\tag" not in row and "\\nonumber" not in row:
+                    m = self.math(row.replace("\\nonumber", ""))
+                    found = re.search(r"\s*\\tag\{([^}]*)\}", m)
+                    if found:
+                        m, tag = m[:found.start()] + m[found.end():], found.group(1)
+                    elif "\\nonumber" in row:
+                        tag = None
+                    else:
+                        lab = re.search(r"\\label\{([^}]*)\}", row)
                         tag = self.labels.get(lab.group(1), ("", "?"))[1] if lab else self.next_eq()
-                    out.append(self.display(row.replace("&", ""), tag))
-                return out
+                    out.append(m.strip() + (" \\qquad\\qquad (%s)" % tag if tag else ""))
+                return ["```math\n\\begin{aligned}\n%s\n\\end{aligned}\n```" % " \\\\\n".join(out)]
             return ["```math\n\\begin{aligned}\n%s\n\\end{aligned}\n```" % " \\\\\n".join(
                 self.math(r) for r in rows)]
         tag = None
@@ -642,7 +657,7 @@ class Wiki:
             if extra:                          # an optional part in grey: the command without it, then with it
                 inner = inner[:extra.start()].rstrip() + "\\textrm{or}" + inner[:extra.start()].rstrip() + \
                     " " + extra.group(1)
-            pieces = re.split(r"\\textrm\{([^}]*)\}", inner)
+            pieces = re.split(r"\\text(?:rm|sf)\{([^}]*)\}", inner)
             commands, between = [pieces[0]], []
             for k in range(1, len(pieces), 2):
                 between.append(pieces[k].strip(" ,"))
@@ -709,6 +724,7 @@ class Wiki:
             self.eq_counter = 0
             self.counters = [0, 0, 0]
             self.figures = []
+            self.pictures = []
             self.sidebar = []
             out = {"Home": []}
             order = ["Home"]
@@ -720,6 +736,10 @@ class Wiki:
                     title, k = group(chunk, m.end() - 1)
                     minutes = re.search(r"\\minutes\{([^}]*)\}", title)
                     title = re.sub(r"\\minutes\{[^}]*\}", "", title)
+                    note = None
+                    if "\\hfill" in title:               # a note at the right margin, e.g. "if time is left"
+                        title, note = title.split("\\hfill", 1)
+                        note = self.inline(note).strip()
                     self.counters = [self.counters[0] + 1, 0, 0]
                     head = "%d %s" % (self.counters[0], self.inline(title).strip())
                     self.page = "Home" if self.counters[0] == 1 else slug(head)
@@ -729,6 +749,8 @@ class Wiki:
                         md.append("## " + head)
                     if minutes:
                         md.append("⏱ %s min" % minutes.group(1))
+                    if note:
+                        md.append("*%s*" % note)
                     chunk = chunk[k:]
                     if self.page not in out:
                         out[self.page] = []
@@ -833,6 +855,8 @@ def main(argv=None):
         if os.path.isdir(images):
             shutil.rmtree(images)
         render(wiki.preamble, wiki.figures, docs, aux, images)
+        for path in wiki.pictures:
+            shutil.copy(os.path.join(docs, path), images)
     finally:
         shutil.rmtree(work, ignore_errors=True)
     for w in sorted(wiki.warnings):
