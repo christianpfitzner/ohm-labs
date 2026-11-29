@@ -26,3 +26,14 @@ cd ~/ros2_ws && colcon build --symlink-install && source install/setup.bash
 
 Each lab: `ros2 launch <package> <lab>.launch.py` in terminal 1, your node in terminal 2. The exact commands are in
 the README and on the first pages of the handout of each lab.
+
+## Wiki
+
+The handout of a lab as the GitHub wiki of its repository, one page per section (needs latexmk, pdftoppm):
+
+```bash
+git clone git@github.com:christianpfitzner/ohm-kalman-localization.wiki.git ../ohm-kalman-localization.wiki
+python3 tools/make_wiki.py ../ohm-kalman-localization ../ohm-kalman-localization.wiki
+```
+
+Then commit and push in the wiki folder. Run it again after every change of the handout.
