@@ -1,0 +1,35 @@
+# Every morning and on every push: does the wiki of each lab still match its handout and its templates?
+# If not: python3 tools/make_wiki.py ../<lab> ../<lab>.wiki, then commit and push in the wiki folder.
+name: wikis
+on:
+  push:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 5 * * *"
+
+jobs:
+  wikis:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: ohm-labs
+      - name: LaTeX
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends latexmk texlive-latex-extra texlive-fonts-extra texlive-pictures poppler-utils
+      - name: Wiki of every lab
+        run: |
+          status=0
+          for lab in ohm-odometry ohm-polygon-map ohm-kalman-localization ohm_icp ohm-navigation; do
+            git clone -q --depth 1 https://github.com/christianpfitzner/$lab.git $lab
+            git clone -q --depth 1 https://github.com/christianpfitzner/$lab.wiki.git $lab.wiki
+            if python3 ohm-labs/tools/make_wiki.py --check $lab $lab.wiki; then
+              echo "| $lab | ✅ up to date |" >> table
+            else
+              echo "| $lab | ❌ regenerate |" >> table
+              status=1
+            fi
+          done
+          { echo "| lab | wiki |"; echo "|---|---|"; cat table; } >> "$GITHUB_STEP_SUMMARY"
+          exit $status

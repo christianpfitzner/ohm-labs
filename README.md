@@ -42,3 +42,5 @@ there, so run it again after every change of the handout or of a template. Wheth
 ```bash
 python3 tools/make_wiki.py --check ../ohm-kalman-localization ../ohm-kalman-localization.wiki
 ```
+
+`.github/workflows/wikis.yml` runs this check for every lab each morning and on every push here.
