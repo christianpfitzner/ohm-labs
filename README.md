@@ -1,15 +1,15 @@
 # Intelligent Robotics (ASY2) — labs
 
 Five labs of 180 minutes on the 2D simulator [ir-mecanum-lab](https://github.com/christianpfitzner/ir-mecanum-lab),
-ROS 2 Jazzy, Python. One repository per lab; the handout is `docs/*.pdf` in each.
+ROS 2 Jazzy, Python. One repository per lab; the handout is `docs/*.pdf` in each, the same text is in its wiki.
 
-| # | lab | what you build | script | repository | handout |
-|---|---|---|---|---|---|
-| 1 | Kinematics and odometry | differential and mecanum drive as ROS 2 nodes | cycle 1 | [ohm-odometry](https://github.com/christianpfitzner/ohm-odometry) | [odometry.pdf](https://github.com/christianpfitzner/ohm-odometry/blob/master/docs/odometry.pdf) |
-| 2 | Polygon map | lines and a circle from one scan: least squares, RANSAC | cycle 2 | [ohm-polygon-map](https://github.com/christianpfitzner/ohm-polygon-map) | [polygon_map.pdf](https://github.com/christianpfitzner/ohm-polygon-map/blob/master/docs/polygon_map.pdf) |
-| 3 | Kalman filter | the pose from GPS, then from GPS and odometry | cycle 3 | [ohm-kalman-localization](https://github.com/christianpfitzner/ohm-kalman-localization) | [kalman.pdf](https://github.com/christianpfitzner/ohm-kalman-localization/blob/master/docs/kalman.pdf) |
-| 4 | ICP | scan matching after Besl and McKay, alone and with odometry | cycle 4 | [ohm_icp](https://github.com/christianpfitzner/ohm_icp) | [icp.pdf](https://github.com/christianpfitzner/ohm_icp/blob/master/docs/icp.pdf) |
-| 5 | Navigation | reactive avoidance, Dijkstra on a grid, drive the path and plan again | cycle 5 | [ohm-navigation](https://github.com/christianpfitzner/ohm-navigation) | [navigation.pdf](https://github.com/christianpfitzner/ohm-navigation/blob/master/docs/navigation.pdf) |
+| # | lab | what you build | script | repository | handout | wiki |
+|---|---|---|---|---|---|---|
+| 1 | Kinematics and odometry | differential and mecanum drive as ROS 2 nodes | cycle 1 | [ohm-odometry](https://github.com/christianpfitzner/ohm-odometry) | [odometry.pdf](https://github.com/christianpfitzner/ohm-odometry/blob/master/docs/odometry.pdf) | [wiki](https://github.com/christianpfitzner/ohm-odometry/wiki) |
+| 2 | Polygon map | lines and a circle from one scan: least squares, RANSAC | cycle 2 | [ohm-polygon-map](https://github.com/christianpfitzner/ohm-polygon-map) | [polygon_map.pdf](https://github.com/christianpfitzner/ohm-polygon-map/blob/master/docs/polygon_map.pdf) | [wiki](https://github.com/christianpfitzner/ohm-polygon-map/wiki) |
+| 3 | Kalman filter | the pose from GPS, then from GPS and odometry | cycle 3 | [ohm-kalman-localization](https://github.com/christianpfitzner/ohm-kalman-localization) | [kalman.pdf](https://github.com/christianpfitzner/ohm-kalman-localization/blob/master/docs/kalman.pdf) | [wiki](https://github.com/christianpfitzner/ohm-kalman-localization/wiki) |
+| 4 | ICP | scan matching after Besl and McKay, alone and with odometry | cycle 4 | [ohm_icp](https://github.com/christianpfitzner/ohm_icp) | [icp.pdf](https://github.com/christianpfitzner/ohm_icp/blob/master/docs/icp.pdf) | [wiki](https://github.com/christianpfitzner/ohm_icp/wiki) |
+| 5 | Navigation | reactive avoidance, Dijkstra on a grid, drive the path and plan again | cycle 5 | [ohm-navigation](https://github.com/christianpfitzner/ohm-navigation) | [navigation.pdf](https://github.com/christianpfitzner/ohm-navigation/blob/master/docs/navigation.pdf) |  |
 
 ## Install
 
