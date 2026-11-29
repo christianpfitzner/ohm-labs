@@ -15,6 +15,8 @@ and writes into the wiki folder (a clone of <repo>.wiki.git):
 
 Commands go into code blocks (copy button on GitHub), equations into ```math blocks. Pages of an earlier run
 that no section produces any more are removed; other files in the wiki folder are left alone.
+Every STUDENT/TODO box links its lines in student/ and shows the placeholder there, folded away.
+After a change of the handout or of a template: regenerate, or see whether it is needed with --check.
 Needs latexmk, pdflatex and pdftoppm.
 """
 import argparse
@@ -27,6 +29,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import textwrap
 import zlib
 
 ICONS = {"faClock": "⏱", "faUsers": "👥", "faBook": "📖", "faFolderOpen": "📂", "faPen": "✏️",
@@ -180,7 +183,7 @@ class Wiki:
     def __init__(self, tex, aux, repo, pdf_url, docs):
         self.docs = docs
         self.repo = repo
-        self.blocks = {}                        # block -> (student/<file>, line), see code_lines
+        self.blocks = {}                        # block -> (student/<file>, first, last, text), see code_lines
         self.blob = ""
         self.pdf_url = pdf_url
         text = open(tex, encoding="utf-8").read()
@@ -554,7 +557,7 @@ class Wiki:
                 head = "✏️ **STUDENT %s**" % hint
             head += self.where_in_code(hint)
             head += " &nbsp; 💡 `python3 hint.py %s`" % hint if hint else ""
-            return self.box(head, self.convert(body), raw=True)
+            return self.box(head, self.convert(body) + self.placeholder(hint), raw=True)
         titles = {"script": "📖 Lecture script, %s", "theory": "🎓 %s",
                   "questions": "❓ Questions on the theory, before you code", "checkpoint": "✅ Checkpoint",
                   "seebox": "👁 What you should see", "note": ""}
@@ -564,11 +567,24 @@ class Wiki:
         return self.box(title, self.convert(body))
 
     def where_in_code(self, block):
-        """' 📄 [student/x.py, line n](link)' for a block of the code, or '' if it is not found."""
+        """' 📄 [student/x.py, lines a–b](link)' for a block of the code, or '' if it is not found."""
         if block not in self.blocks:
             return ""
-        path, line = self.blocks[block]
-        return " &nbsp; 📄 [`%s`, line %d](%s/%s#L%d)" % (path, line, self.blob, path, line)
+        path, first, last, _ = self.blocks[block]
+        lines = "line %d" % first if first == last else "lines %d–%d" % (first, last)
+        return " &nbsp; 📄 [`%s`, %s](%s)" % (path, lines, self.line_url(block))
+
+    def line_url(self, block):
+        path, first, last, _ = self.blocks[block]
+        return "%s/%s#L%d" % (self.blob, path, first) + ("-L%d" % last if last > first else "")
+
+    def placeholder(self, block):
+        """The placeholder of a block in the template, folded away: [markdown] or [] if it is not found."""
+        if block not in self.blocks:
+            return []
+        path, _, _, text = self.blocks[block]
+        return ["<details><summary>Placeholder %s in <code>%s</code></summary>\n\n```python\n%s\n```\n\n</details>"
+                % (escape_html(block), path, text)]
 
     def box(self, title, blocks, raw=False):
         parts = []
@@ -775,15 +791,24 @@ class Wiki:
         return [(page, self.link_mentions(text)) for page, text in pages], self.sidebar
 
     def link_mentions(self, text):
-        """'TODO E1a', 'and E1b', 'to E2c' in plain text: linked to their line, when the ids have letters."""
+        """'TODO E1a', 'and E1b', 'to E2c' in plain text: linked to their lines, when the ids have letters.
+        A paragraph that starts with 'TODO E1a' gets the placeholders of the ids it names below it."""
         ids = [b for b in self.blocks if re.fullmatch(r"[A-Z]\d[a-z]", b)]
         if not ids:
             return text
+        mention = re.compile(r"((?:TODO |and |to |, ))(%s)\b" % "|".join(ids))
+        paragraphs = []
+        for paragraph in text.split("\n\n"):
+            named = [m.group(2) for m in mention.finditer(paragraph)]
+            paragraphs.append(mention.sub(lambda m: "%s[%s](%s)" % (m.group(1), m.group(2), self.line_url(m.group(2))),
+                                          paragraph))
+            if paragraph.startswith("TODO "):
+                paragraphs += [p for block in named for p in self.placeholder(block)]
+        return "\n\n".join(paragraphs)
 
-        def link(m):
-            path, line = self.blocks[m.group(2)]
-            return "%s[%s](%s/%s#L%d)" % (m.group(1), m.group(2), self.blob, path, line)
-        return re.sub(r"((?:TODO |and |to |, ))(%s)\b" % "|".join(ids), link, text)
+
+def escape_html(text):
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
 def anchor(text):
@@ -838,18 +863,25 @@ def typeset(docs, name):
 
 
 def code_lines(lab):
-    """{block: (student/<file>, line)}: where each block of the template is.
+    """{block: (student/<file>, first line, last line, placeholder)}: where each block of the template is.
 
-    STUDENT blocks: the line of their raise NotImplementedError("STUDENT 1.3"). Labs with TODOs (odometry): the
-    hints.dat of the package names the file and the placeholder lines of each TODO."""
+    STUDENT blocks: the comments above their raise NotImplementedError("STUDENT 1.3"), the raise and a return
+    right below it. Labs with TODOs (odometry): the hints.dat of the package names the file and the placeholder
+    lines of each TODO; a TODO in the docstring of a function takes the whole function, a "# TODO" comment
+    right above comes along, and so do further "name = 0.0" placeholders right below."""
     found = {}
     for path in sorted(glob.glob(os.path.join(lab, "student", "*.py"))):
         with open(path, encoding="utf-8") as handle:
             lines = handle.read().split("\n")
-        for number, line in enumerate(lines, 1):
+        for i, line in enumerate(lines):
             m = re.search(r'raise NotImplementedError\("STUDENT ([\dZ]+\.\d+)"\)', line)
-            if m:
-                found.setdefault(m.group(1), ("student/" + os.path.basename(path), number))
+            if not m or m.group(1) in found:
+                continue
+            first = i
+            while first > 0 and lines[first - 1].strip().startswith("#"):
+                first -= 1
+            last = i + 1 if i + 1 < len(lines) and lines[i + 1].startswith(line[:line.index("raise")] + "return") else i
+            found[m.group(1)] = span("student/" + os.path.basename(path), lines, first, last)
     for dat in glob.glob(os.path.join(lab, "*", "hints.dat")):
         try:
             with open(dat, encoding="ascii") as handle:
@@ -859,14 +891,37 @@ def code_lines(lab):
         for block, entry in data.get("blocks", {}).items():
             if block in found or "file" not in entry or "template" not in entry:
                 continue
-            path = os.path.join(lab, "student", entry["file"])
-            first = entry["template"][0].split("\n")[0].strip()
-            with open(path, encoding="utf-8") as handle:
-                for number, line in enumerate(handle, 1):
-                    if first in line:
-                        found[block] = ("student/" + entry["file"], number)
-                        break
+            with open(os.path.join(lab, "student", entry["file"]), encoding="utf-8") as handle:
+                lines = handle.read().split("\n")
+            hits, at = [], 0
+            for wanted in (w.strip() for t in entry["template"] for w in t.split("\n") if w.strip()):
+                k = next((k for k in range(at, len(lines)) if wanted in lines[k]), None)
+                if k is None:
+                    break
+                hits.append(k)
+                at = k
+            if not hits:
+                continue
+            first, last = min(hits), max(hits)
+            indent = len(lines[first]) - len(lines[first].lstrip())
+            func = next((k for k in range(first, -1, -1) if re.match(r"\s*def ", lines[k])
+                         and len(lines[k]) - len(lines[k].lstrip()) < max(indent, 1)), None)
+            if func is not None and "TODO" in lines[func + 1] and lines[func + 1].strip().startswith('"""'):
+                first = func                                # the TODO is the function: show all of it
+                while last + 1 < len(lines) and lines[last + 1].strip():
+                    last += 1
+            else:
+                if first > 0 and re.match(r"\s*# TODO", lines[first - 1]):
+                    first -= 1
+                while last + 1 < len(lines) and re.fullmatch(r"\s*\w+ = 0\.0\s*(#.*)?", lines[last + 1]):
+                    last += 1
+            found[block] = span("student/" + entry["file"], lines, first, last)
     return found
+
+
+def span(path, lines, first, last):
+    """(path, first line, last line, the lines in between without their common indent), lines counted from 1."""
+    return path, first + 1, last + 1, textwrap.dedent("\n".join(lines[first:last + 1]))
 
 
 def remote(lab):
@@ -876,11 +931,31 @@ def remote(lab):
     return m.group(1) if m else None
 
 
+def read(path):
+    try:
+        with open(path, encoding="utf-8") as handle:
+            return handle.read()
+    except OSError:
+        return None
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("lab", help="folder of the lab (the students' repository)")
     ap.add_argument("wiki", help="folder of the wiki (a clone of <repo>.wiki.git)")
+    ap.add_argument("--check", action="store_true",
+                    help="write nothing; exit 1 if the pages of the wiki no longer match handout and templates")
     a = ap.parse_args(argv)
+    if a.check:
+        with tempfile.TemporaryDirectory() as fresh:
+            main([a.lab, fresh])
+            names = {os.path.basename(p) for p in glob.glob(os.path.join(fresh, "*.md"))}
+            names |= {os.path.basename(p) for p in glob.glob(os.path.join(a.wiki, "*.md"))}
+            stale = sorted(n for n in names if read(os.path.join(fresh, n)) != read(os.path.join(a.wiki, n)))
+        for n in stale:
+            print("out of date:", os.path.join(a.wiki, n))
+        print("%s: %s" % (a.wiki, "regenerate it" if stale else "up to date"))
+        return 1 if stale else 0
     docs = os.path.join(a.lab, "docs")
     texs = [t for t in glob.glob(os.path.join(docs, "*.tex")) if "_solution" not in t]
     if len(texs) != 1:

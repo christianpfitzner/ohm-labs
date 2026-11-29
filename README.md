@@ -36,4 +36,9 @@ git clone git@github.com:christianpfitzner/ohm-kalman-localization.wiki.git ../o
 python3 tools/make_wiki.py ../ohm-kalman-localization ../ohm-kalman-localization.wiki
 ```
 
-Then commit and push in the wiki folder. Run it again after every change of the handout.
+Then commit and push in the wiki folder. Every task box links its lines in `student/` and shows the placeholder
+there, so run it again after every change of the handout or of a template. Whether that is needed:
+
+```bash
+python3 tools/make_wiki.py --check ../ohm-kalman-localization ../ohm-kalman-localization.wiki
+```
