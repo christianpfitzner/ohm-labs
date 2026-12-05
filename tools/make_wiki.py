@@ -693,6 +693,8 @@ class Wiki:
                 between.append(pieces[k].strip(" ,"))
                 commands.append(pieces[k + 1])
             text = [self.code(c)[1:-1].strip() for c in commands]
+            if not any(text):                  # a terminal with nothing to run in this task
+                continue
             prefix = text[0].split("--ros-args")[0] + "--ros-args " if "--ros-args" in text[0] else ""
             if extra:
                 prefix = ""

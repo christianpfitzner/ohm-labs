@@ -1,6 +1,6 @@
 # Intelligent Robotics (ASY2) — labs
 
-Five labs of 180 minutes on the 2D simulator [ir-mecanum-lab](https://github.com/christianpfitzner/ir-mecanum-lab),
+Six labs of 180 minutes on the 2D simulator [ir-mecanum-lab](https://github.com/christianpfitzner/ir-mecanum-lab),
 ROS 2 Jazzy, Python. One repository per lab; the handout is `docs/*.pdf` in each, the same text is in its wiki.
 
 | # | lab | what you build | script | repository | handout | wiki | questions |
@@ -10,6 +10,7 @@ ROS 2 Jazzy, Python. One repository per lab; the handout is `docs/*.pdf` in each
 | 3 | Kalman filter | the pose from GPS, then from GPS and odometry | cycle 3 | [ohm-kalman-localization](https://github.com/christianpfitzner/ohm-kalman-localization) | [kalman.pdf](https://github.com/christianpfitzner/ohm-kalman-localization/blob/master/docs/kalman.pdf) | [wiki](https://github.com/christianpfitzner/ohm-kalman-localization/wiki) | [Q&A](https://github.com/christianpfitzner/ohm-kalman-localization/discussions) |
 | 4 | ICP | scan matching after Besl and McKay, alone and with odometry | cycle 4 | [ohm_icp](https://github.com/christianpfitzner/ohm_icp) | [icp.pdf](https://github.com/christianpfitzner/ohm_icp/blob/master/docs/icp.pdf) | [wiki](https://github.com/christianpfitzner/ohm_icp/wiki) | [Q&A](https://github.com/christianpfitzner/ohm_icp/discussions) |
 | 5 | Navigation | reactive avoidance, Dijkstra on a grid, drive the path and plan again | cycle 5 | [ohm-navigation](https://github.com/christianpfitzner/ohm-navigation) | [navigation.pdf](https://github.com/christianpfitzner/ohm-navigation/blob/master/docs/navigation.pdf) | [wiki](https://github.com/christianpfitzner/ohm-navigation/wiki) | [Q&A](https://github.com/christianpfitzner/ohm-navigation/discussions) |
+| 6 | Reinforcement learning | tabular Q-learning: on the grid, then the robot learns to drive from its scan | cycle 7 | [ohm-reinforcement-learning](https://github.com/christianpfitzner/ohm-reinforcement-learning) | [rl.pdf](https://github.com/christianpfitzner/ohm-reinforcement-learning/blob/master/docs/rl.pdf) | [wiki](https://github.com/christianpfitzner/ohm-reinforcement-learning/wiki) | [Q&A](https://github.com/christianpfitzner/ohm-reinforcement-learning/discussions) |
 
 ## Install
 

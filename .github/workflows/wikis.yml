@@ -21,7 +21,7 @@ jobs:
       - name: Wiki of every lab
         run: |
           status=0
-          for lab in ohm-odometry ohm-polygon-map ohm-kalman-localization ohm_icp ohm-navigation; do
+          for lab in ohm-odometry ohm-polygon-map ohm-kalman-localization ohm_icp ohm-navigation ohm-reinforcement-learning; do
             git clone -q --depth 1 https://github.com/christianpfitzner/$lab.git $lab
             git clone -q --depth 1 https://github.com/christianpfitzner/$lab.wiki.git $lab.wiki
             if python3 ohm-labs/tools/make_wiki.py --check $lab $lab.wiki; then

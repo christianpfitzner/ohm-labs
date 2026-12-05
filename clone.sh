@@ -13,7 +13,7 @@ while [ $# -gt 0 ]; do
   shift
 done
 mkdir -p "$dir"
-for repo in ir-mecanum-lab ohm-odometry ohm-polygon-map ohm-kalman-localization ohm_icp ohm-navigation; do
+for repo in ir-mecanum-lab ohm-odometry ohm-polygon-map ohm-kalman-localization ohm_icp ohm-navigation ohm-reinforcement-learning; do
   if [ -d "$dir/$repo/.git" ]; then
     git -C "$dir/$repo" pull --ff-only
   else
